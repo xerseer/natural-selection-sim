@@ -1,0 +1,17 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "runIndex": {
+      ".read": true
+    },
+    "runs": {
+      "$runId": {
+        ".read": true,
+        "lineage": {
+          ".indexOn": ["species", "founder", "generation"]
+        }
+      }
+    }
+  }
+}

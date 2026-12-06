@@ -1,0 +1,3 @@
+# For `npm run dev` only. Copy this file to .dev.vars (which git ignores) and fill it in.
+INGEST_KEY=put-a-long-random-key-here
+FIREBASE_SECRET=your-firebase-database-secret

@@ -1,0 +1,13 @@
+name = "natural-selection-proxy"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+# Your Firebase Realtime Database URL (Firebase console -> Realtime Database, top of the Data tab).
+# Looks like https://<project>-default-rtdb.firebaseio.com
+# or https://<project>-default-rtdb.<region>.firebasedatabase.app
+FIREBASE_DB_URL = "https://goobler-default-rtdb.firebaseio.com/"
+
+# Secrets are NOT stored here. Set them with:
+#   npx wrangler secret put INGEST_KEY        (the same key you give Roblox as TELEMETRY_KEY)
+#   npx wrangler secret put FIREBASE_SECRET   (Firebase database secret)
