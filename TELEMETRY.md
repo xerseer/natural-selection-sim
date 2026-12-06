@@ -91,7 +91,9 @@ Roblox encodes an **empty table as `[]`**, so any field documented below as a ma
       "geneOrder": ["diseaseResistance", "fertility", "hue", …],
       "genes": {
         "speed": { "min": 1, "max": 24, "default": 8.5, "dominance": "additive", "wrap": false,
-                   "description": "Top speed. …" }
+                   "kind": "continuous", "description": "Top speed. …" },
+        "eyes":  { "min": 1, "max": 9, "dominance": "dominantLow", "wrap": false,
+                   "kind": "discrete", "description": "Which eyes it has. …" }
       }
     }
   ],
@@ -108,7 +110,10 @@ Roblox encodes an **empty table as `[]`**, so any field documented below as a ma
 
 Use it for: the run list (seed, start time), legend colours and labels, gene ranges for histogram axes, and death-cause display names.
 
+**Gene kinds.** `kind: "continuous"` genes are amounts (speed, size…). `kind: "discrete"` genes are a choice of variant numbered `min..max`. Today these are the goobler's `eyes` and `mouth` pictures, listed in `ReplicatedStorage/SimShared/Appearance`. A discrete gene has no `default` (founders get random variants), and with `dominantLow` the lower-numbered variant is dominant. Its `mean`/`sd` mean nothing; use its histogram.
+
 Current species: Grass (Producer), Rabbit (Herbivore), Boar (Omnivore), Fox (Carnivore), Beetle (Detritivore).
+Creature-only genes include `saturation` (colour vividness, like `hue` it has no effect on survival) and the discrete `eyes` and `mouth`.
 Current death causes: `Starvation`, `OldAge`, `Predation` (shown as "Eaten"), `Disease`. Current diseases: `Plague` (creatures) and `Blight` (plants).
 **Don't hard-code these lists.** Read them from `run_start`, because new species, causes and diseases appear there automatically.
 
@@ -131,7 +136,7 @@ Current death causes: `Starvation`, `OldAge`, `Predation` (shown as "Eaten"), `D
 | `matings` | `{species: n}` | interval | Sexual matings |
 | `mutations` | `{bySpecies: {species: n}, byGene: {gene: n}}` | interval | Mutations that happened at birth |
 | `generations` | `{species: {mean, max}}` | current | Generation number of living individuals |
-| `genes` | `{species: {gene: {mean, sd, min, max, hist[]}}}` | current | Distribution of each **expressed** gene among living individuals. `hist` has `HistogramBins` equal-width bins spanning the gene's `[min, max]` from run_start. |
+| `genes` | `{species: {gene: {mean, sd, min, max, hist[]}}}` | current | Distribution of each **expressed** gene among living individuals. For continuous genes, `hist` has `HistogramBins` equal-width bins spanning the gene's `[min, max]` from run_start. For discrete genes, `hist` has **one bin per variant** (`hist[0]` = variant `min`). |
 | `disease` | `{diseaseId: {susceptible, incubating, symptomatic, recovered, newInfections, recoveries}}` | current + interval | Susceptible, infected and recovered counts among possible hosts; `newInfections` and `recoveries` are interval counts |
 | `strains` | `[{id, disease, parent?, virulence, transmissibility, infected}]` | current | Active disease strains, most widespread first. `parent` is missing for an outbreak's root strain. |
 | `topLineages` | `[{founder, species, living}]` | current | Up to 10 founders (generation-0 ancestors) with the most living descendants |

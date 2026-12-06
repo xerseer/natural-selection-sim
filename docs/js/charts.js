@@ -418,7 +418,7 @@ export function histogram(el, o) {
   const xFormat = o.xFormat || fmt;
   const counts = o.counts || [];
   const n = counts.length;
-  const columns = ["Bin from", "Bin to", o.nowName || "Now (%)", o.nowName ? "count" : "Count", o.ghostName || "Start (%)"];
+  const columns = o.labels ? ["Variant", "", "Now (%)", "Count", "Start (%)"] : ["Bin from", "Bin to", "Now (%)", "Count", "Start (%)"];
   if (!n) { emptyChart(el, H); return { columns, rows: [] }; }
   const tot = counts.reduce((a, b) => a + b, 0) || 1;
   const ghost = o.ghost && o.ghost.length === n ? o.ghost : null;
@@ -442,7 +442,13 @@ export function histogram(el, o) {
     svg.append(s("text", { x: m.l - 6, y: Y(t) + 4, "text-anchor": "end" }, pct(t)));
   }
   const every = Math.max(1, Math.ceil((n + 1) / Math.max(2, Math.floor(pw / 56))));
-  for (let i = 0; i <= n; i += every) svg.append(s("text", { x: m.l + band * i, y: H - 6, "text-anchor": i === 0 ? "start" : i === n ? "end" : "middle" }, xFormat(edge(i))));
+  if (o.labels) {
+    // Categories (e.g. face variants): one label per bar, centred.
+    const step = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(pw / 28))));
+    for (let i = 0; i < n; i += step) svg.append(s("text", { x: m.l + band * (i + 0.5), y: H - 6, "text-anchor": "middle" }, o.labels[i]));
+  } else {
+    for (let i = 0; i <= n; i += every) svg.append(s("text", { x: m.l + band * i, y: H - 6, "text-anchor": i === 0 ? "start" : i === n ? "end" : "middle" }, xFormat(edge(i))));
+  }
   share.forEach((v, i) => {
     if (v <= 0) return;
     const y = Y(v), hgt = m.t + ph - y;
@@ -457,7 +463,7 @@ export function histogram(el, o) {
     d += `V${m.t + ph}`;
     svg.append(s("path", { d, fill: "none", stroke: "var(--ink)", "stroke-width": 1.5, opacity: 0.75, "stroke-linejoin": "round" }));
   }
-  if (o.refX != null && o.refX >= o.min && o.refX <= o.max) {
+  if (!o.labels && o.refX != null && o.refX >= o.min && o.refX <= o.max) {
     const x = m.l + ((o.refX - o.min) / (o.max - o.min)) * pw;
     svg.append(s("line", { class: "ref-line", x1: x, x2: x, y1: m.t, y2: m.t + ph }));
   }
@@ -473,7 +479,7 @@ export function histogram(el, o) {
     const rows = [{ name: o.nowName || "Now", color: o.color, value: `${pct(share[i])} (${counts[i]})` }];
     if (gshare) rows.push({ name: o.ghostName || "Start of run", value: `${pct(gshare[i])} (${ghost[i]})` });
     if (cx == null) { const r = svg.getBoundingClientRect(); cx = r.left + m.l + band * (i + 0.5); cy = r.top + m.t + 10; }
-    showTip(tipHTML(`${xFormat(edge(i))} – ${xFormat(edge(i + 1))}`, rows), cx, cy);
+    showTip(tipHTML(o.labels ? `Variant ${o.labels[i]}` : `${xFormat(edge(i))} – ${xFormat(edge(i + 1))}`, rows), cx, cy);
   };
   const idx = (e) => { const r = svg.getBoundingClientRect(); const px = ((e.clientX - r.left) / r.width) * W; return Math.min(n - 1, Math.max(0, Math.floor((px - m.l) / band))); };
   hit.addEventListener("pointermove", (e) => showAt(idx(e), e.clientX, e.clientY));
@@ -486,7 +492,7 @@ export function histogram(el, o) {
     if (e.key === "ArrowLeft") { showAt(Math.max(0, cur - 1)); e.preventDefault(); }
   });
   el.append(h("div", { class: "chart" }, svg));
-  const rows = counts.map((c, i) => [+edge(i).toFixed(4), +edge(i + 1).toFixed(4), +(share[i] * 100).toFixed(1), c, gshare ? +(gshare[i] * 100).toFixed(1) : ""]);
+  const rows = counts.map((c, i) => [o.labels ? o.labels[i] : +edge(i).toFixed(4), o.labels ? "" : +edge(i + 1).toFixed(4), +(share[i] * 100).toFixed(1), c, gshare ? +(gshare[i] * 100).toFixed(1) : ""]);
   return { columns, rows };
 }
 

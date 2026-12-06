@@ -181,7 +181,8 @@ async function comparePage(params, token) {
   const names = [...new Set([...ra.speciesNames, ...rb.speciesNames])];
   for (const sp of names) opts.push([`pop:${sp}`, `Population: ${sp}`]);
   for (const sp of names) {
-    const genes = [...new Set([...ra.geneNames(sp), ...rb.geneNames(sp)])];
+    const genes = [...new Set([...ra.geneNames(sp), ...rb.geneNames(sp)])]
+      .filter((g) => ((ra.geneMeta(sp, g) || rb.geneMeta(sp, g) || {}).kind !== "discrete")); // face pictures have no average
     for (const g of genes) opts.push([`gene:${sp}:${g}`, `Gene: ${sp} · ${label(g)}`]);
   }
   opts.push(["deaths:total", "Deaths per interval (all)"]);
@@ -245,6 +246,7 @@ async function aboutPage(token) {
     sec("2. Genes (variation and inheritance)",
       h("p", null, "Every creature has two copies of each gene, one from each parent (asexual species copy their single parent). Genes control things like speed, size, how far it can sense, how long it lives, how many babies it has and how resistant it is to disease."),
       h("p", null, "When a baby is born, each gene has a small chance to mutate: its value shifts a little at random. That's where new variation comes from."),
+      h("p", null, "Each goobler's face is genetic too: its eyes and mouth are picked by two genes with several variants each. The variant earlier in the list is dominant, so a goobler can carry a hidden (recessive) face and pass it to its babies. Its colour (hue and saturation) is inherited the same way."),
       h("p", null, "Every gene has a cost. Faster animals burn more energy and bigger bodies need more food, so there's no single \"best\" value. The environment decides what works.")),
     sec("3. Selection",
       h("p", null, "Creatures die from starvation, old age, being eaten, or disease. Whoever survives longer and gathers more energy has more babies, so their genes become more common. Watch the ", h("b", null, "Evolution"), " tab: if the average of a gene keeps drifting one way, selection is pushing it."),

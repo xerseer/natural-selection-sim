@@ -17,6 +17,12 @@ export const TABS = [
 /* ---------------------------------------------------------------- helpers */
 const color = (run, species) => speciesColor(run.speciesIdx.has(species) ? run.speciesIdx.get(species) : 99);
 
+// Discrete genes (eyes, mouth) are picture choices, not amounts: an average of
+// "face #3" means nothing, so we track how many variants survive instead.
+const isDiscrete = (run, sp, g) => (run.geneMeta(sp, g) || {}).kind === "discrete";
+const variantsPresent = (gs) => (gs && gs.hist ? gs.hist.filter((c) => c > 0).length : null);
+const variantLabels = (gm) => Array.from({ length: (gm.max ?? 1) - (gm.min ?? 1) + 1 }, (_, i) => `#${(gm.min ?? 1) + i}`);
+
 function points(run, fn) {
   const out = [];
   for (const snap of run.snaps) {
@@ -168,6 +174,7 @@ export function evolutionTab(run, ui, rerender) {
   const gm = run.geneMeta(sp, g) || {};
   const series = run.snaps.filter((sn) => sn.genes[sp] && sn.genes[sp][g]).map((sn) => ({ t: sn.time, ...sn.genes[sp][g] }));
   const first = series[0], last = series[series.length - 1];
+  const discrete = gm.kind === "discrete";
 
   const filters = h("div", { class: "filters" },
     h("label", null, "Species",
@@ -180,7 +187,16 @@ export function evolutionTab(run, ui, rerender) {
 
   // Headline
   let headline = null;
-  if (first && last) {
+  if (discrete && first && last) {
+    const a = variantsPresent(first), b = variantsPresent(last);
+    const top = last.hist.indexOf(Math.max(...last.hist));
+    const total = last.hist.reduce((x, y) => x + y, 0) || 1;
+    headline = h("div", { class: "notice" },
+      h("b", null, `${b} of ${last.hist.length} ${label(g).toLowerCase()} variants still around`), ` (${a} at ${simTime(first.t)}). Most common now: `,
+      h("b", null, `#${(gm.min ?? 1) + top}`), ` on ${Math.round((last.hist[top] / total) * 100)}% of ${sp}.`,
+      h("div", { class: "small muted", style: { marginTop: "4px" } }, (gm.description || "") +
+        " Variants vanish by chance (genetic drift) because the face doesn't help survival, and recessive ones can hide for generations and reappear."));
+  } else if (first && last) {
     const change = last.mean - first.mean;
     const pct = first.mean ? (change / Math.abs(first.mean)) * 100 : 0;
     const dir = Math.abs(pct) < 1 ? "has barely changed" : change > 0 ? "has risen" : "has fallen";
@@ -190,7 +206,16 @@ export function evolutionTab(run, ui, rerender) {
       gm.description ? h("div", { class: "small muted", style: { marginTop: "4px" } }, gm.description) : null);
   }
 
-  const trend = chartCard({
+  const trend = discrete ? chartCard({
+    key: "trait-trend-discrete", csvName: `variants-${sp}-${g}`,
+    title: `${label(g)} variants still present (${sp})`,
+    sub: "How many different variants at least one living goobler shows. It can only drop by drift or rise by mutation.",
+    render: (el) => lineChart(el, {
+      series: [{ name: "Variants present", color: color(run, sp), points: series.map((x) => [x.t, variantsPresent(x)]) }],
+      yMin: 0, yMax: (gm.max ?? 1) - (gm.min ?? 1) + 1, clampMax: true, legend: false, directLabels: false,
+      markers: markers(run), height: 260,
+    }),
+  }) : chartCard({
     key: "trait-trend", csvName: `trait-${sp}-${g}`,
     title: `${label(g)} of ${sp} over time`,
     sub: "Line = population average; shaded band = ±1 standard deviation (how varied the population is). The flat line is where the run started.",
@@ -216,13 +241,16 @@ export function evolutionTab(run, ui, rerender) {
     const sn = run.snaps[ui.histIndex == null ? idxMax : Math.min(ui.histIndex, idxMax)];
     return histogram(el, {
       counts: histFor(sn) || [], ghost: firstHist, min: gm.min ?? 0, max: gm.max ?? 1, color: color(run, sp),
+      labels: discrete ? variantLabels(gm) : null,
       nowName: `At ${simTime(sn ? sn.time : 0)}`, ghostName: "Start of run", refX: gm.default, height: 230,
     });
   };
   histCard = chartCard({
     key: "trait-hist", csvName: `distribution-${sp}-${g}`,
     title: `Distribution of ${label(g).toLowerCase()} (${sp})`,
-    sub: `Share of the population in each range, across the gene's full range ${fmt(gm.min)}–${fmt(gm.max)}. The outline is the start of the run. Drag the slider or press Play to watch it shift.`,
+    sub: discrete
+      ? "Share of the population showing each variant (#1 = first in the list, most dominant). The outline is the start of the run. Drag the slider or press Play."
+      : `Share of the population in each range, across the gene's full range ${fmt(gm.min)}–${fmt(gm.max)}. The outline is the start of the run. Drag the slider or press Play to watch it shift.`,
     render: histBody,
   });
   slider.addEventListener("input", () => {
@@ -245,17 +273,20 @@ export function evolutionTab(run, ui, rerender) {
 
   // Small multiples: every gene of this species
   const minis = h("div", { class: "grid multiples" }, genes.map((gene) => {
-    const ser = run.snaps.filter((sn) => sn.genes[sp] && sn.genes[sp][gene]).map((sn) => [sn.time, sn.genes[sp][gene].mean]);
+    const disc = isDiscrete(run, sp, gene);
+    const ser = run.snaps.filter((sn) => sn.genes[sp] && sn.genes[sp][gene])
+      .map((sn) => [sn.time, disc ? variantsPresent(sn.genes[sp][gene]) : sn.genes[sp][gene].mean]);
     const a = ser[0], b = ser[ser.length - 1];
     const pct = a && b && a[1] ? ((b[1] - a[1]) / Math.abs(a[1])) * 100 : 0;
+    const deltaText = !b ? "–" : disc ? `${a[1]} → ${b[1]} variants` : `${fmt(a[1])} → ${fmt(b[1])}  (${pct >= 0 ? "+" : ""}${fmt(pct, 1)}%)`;
     const chartEl = h("div");
     const card = h("button", { class: `card mini${gene === g ? " selected" : ""}`, type: "button", style: { textAlign: "left", font: "inherit", color: "inherit" },
       onclick: () => { ui.gene = gene; ui.histIndex = null; rerender(); window.scrollTo({ top: 0, behavior: "smooth" }); } },
       h("div", { class: "mini-head" }, h("h3", null, label(gene)),
-        h("span", { class: "delta" }, b ? `${fmt(a[1])} → ${fmt(b[1])}  (${pct >= 0 ? "+" : ""}${fmt(pct, 1)}%)` : "–")),
+        h("span", { class: "delta" }, deltaText)),
       chartEl);
     requestAnimationFrame(() => lineChart(chartEl, {
-      series: [{ name: label(gene), color: color(run, sp), points: ser }], compact: true, zero: false, height: 90, legend: false,
+      series: [{ name: label(gene), color: color(run, sp), points: ser }], compact: true, zero: disc, height: 90, legend: false,
       refs: a ? [{ y: a[1] }] : [],
     }));
     return card;
@@ -263,7 +294,7 @@ export function evolutionTab(run, ui, rerender) {
 
   // Same gene across every species that has it
   const sharing = run.speciesNames.filter((n) => run.geneNames(n).includes(g));
-  const across = sharing.length > 1 ? chartCard({
+  const across = sharing.length > 1 && !discrete ? chartCard({
     key: "trait-across", csvName: `trait-${g}-all-species`,
     title: `${label(g)}: every species`,
     sub: "Average value per species. Watch predators and prey push each other (an evolutionary arms race).",
@@ -533,7 +564,7 @@ function creatureExplorer(run, lin, ui, navigate) {
     const pos = Math.max(0, Math.min(1, (v - gm.min) / span));
     const startMean = firstSnap && firstSnap.genes[rec.species][g] ? firstSnap.genes[rec.species][g].mean : null;
     const spos = startMean != null ? Math.max(0, Math.min(1, (startMean - gm.min) / span)) : null;
-    return h("tr", null, h("td", null, label(g)), h("td", { class: "n" }, fmt(v)),
+    return h("tr", null, h("td", null, label(g)), h("td", { class: "n" }, gm.kind === "discrete" ? `#${v}` : fmt(v)),
       h("td", { class: "bar-cell" }, h("div", { class: "gene-bar", title: `range ${fmt(gm.min)}–${fmt(gm.max)}` },
         spos != null ? h("b", { style: { left: `calc(${spos * 100}% - 1px)` } }) : null,
         h("i", { style: { left: `calc(${pos * 100}% - 2px)` } }))),
@@ -628,8 +659,9 @@ export function rulesTab(run) {
       h("thead", null, h("tr", null, h("th", null, "Gene"), h("th", { class: "n" }, "Start"), h("th", { class: "n" }, "Range"), h("th", null, "Inheritance"))),
       h("tbody", null, sp.geneOrder.map((g) => {
         const gm = sp.genes[g] || {};
-        return h("tr", { title: gm.description || "" }, h("td", null, label(g)), h("td", { class: "n" }, fmt(gm.default)), h("td", { class: "n" }, `${fmt(gm.min)}–${fmt(gm.max)}`),
-          h("td", null, gm.dominance === "dominantHigh" ? "high allele dominant" : gm.dominance === "dominantLow" ? "low allele dominant" : "blended (additive)"));
+        return h("tr", { title: gm.description || "" }, h("td", null, label(g)), h("td", { class: "n" }, gm.kind === "discrete" ? (gm.default != null ? `#${gm.default}` : "random") : fmt(gm.default)),
+          h("td", { class: "n" }, gm.kind === "discrete" ? `${gm.max - gm.min + 1} variants` : `${fmt(gm.min)}–${fmt(gm.max)}`),
+          h("td", null, gm.kind === "discrete" ? "earlier variant dominant" : gm.dominance === "dominantHigh" ? "high allele dominant" : gm.dominance === "dominantLow" ? "low allele dominant" : "blended (additive)"));
       }))))));
   const cfg = m.config;
   const flat = [];
