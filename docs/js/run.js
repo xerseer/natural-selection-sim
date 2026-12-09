@@ -586,7 +586,7 @@ function creatureExplorer(run, lin, ui, navigate) {
     h("div", { class: "grid two", style: { marginTop: "16px" } },
       h("section", { class: "card" },
         h("h3", null, "Genes"),
-        h("p", { class: "small muted" }, "Dark tick = this creature's value. Grey line = the species average at the start of the run. The bar spans the gene's full possible range."),
+        h("p", { class: "small muted" }, "Dark tick = this creature's value. Gray line = the species average at the start of the run. The bar spans the gene's full possible range."),
         h("div", { class: "table-wrap" }, h("table", { class: "data gene-table" },
           h("thead", null, h("tr", null, h("th", null, "Gene"), h("th", { class: "n" }, "Value"), h("th", null, "Where it sits"), h("th", { class: "n" }, "Range"))),
           h("tbody", null, geneRows))),
